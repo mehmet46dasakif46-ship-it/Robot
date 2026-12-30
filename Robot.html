@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini Robot AI Brain</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #07090f;
+      color: #e6eef8;
+      font-family: system-ui, sans-serif;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px;
+      user-select: none;
+      transition: background 0.3s ease;
+    }
+    .eyes {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 44px;
+      position: relative;
+    }
+    .eye {
+      width: 112px;
+      height: 132px;
+      border-radius: 36px;
+      background: #29b6f6;
+      box-shadow: 0 0 36px rgba(41, 182, 246, 0.55);
+      transition: all 0.22s ease;
+    }
+    body.listening .eye {
+      background: #66bb6a;
+      box-shadow: 0 0 36px rgba(102, 187, 106, 0.6);
+      transform: scaleY(1.08);
+    }
+    body.speaking .eye {
+      background: #4fc3f7;
+      animation: talk 0.25s infinite alternate;
+    }
+    body.happy .eye {
+      background: #ffd54f;
+      box-shadow: 0 0 36px rgba(255, 213, 79, 0.6);
+      height: 44px;
+      border-radius: 999px 999px 18px 18px;
+      transform: translateY(-8px);
+    }
+    body.surprised .eye {
+      background: #ab47bc;
+      box-shadow: 0 0 38px rgba(171, 71, 188, 0.65);
+      width: 126px;
+      height: 148px;
+      border-radius: 50%;
+    }
+    body.angry { background: #140507; }
+    body.angry .eye:first-child {
+      background: #ff3b30;
+      box-shadow: 0 0 36px rgba(255, 59, 48, 0.65);
+      height: 68px;
+      border-radius: 14px 14px 36px 36px;
+      transform: rotate(18deg) translateY(8px);
+    }
+    body.angry .eye:last-child {
+      background: #ff3b30;
+      box-shadow: 0 0 36px rgba(255, 59, 48, 0.65);
+      height: 68px;
+      border-radius: 14px 14px 36px 36px;
+      transform: rotate(-18deg) translateY(8px);
+    }
+    body.sleep { background: #04060b; }
+    body.sleep .eye {
+      background: #546e7a;
+      box-shadow: none;
+      height: 16px;
+      border-radius: 12px;
+      transform: translateY(18px);
+      animation: breathe 3.2s ease-in-out infinite;
+    }
+    body.blink .eye { height: 14px; border-radius: 10px; }
+    .zzz {
+      position: absolute;
+      top: 18%;
+      right: 18%;
+      font-size: 26px;
+      font-weight: 700;
+      color: #90a4ae;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    body.sleep .zzz { opacity: 1; }
+    @keyframes talk { from { height: 72px; } to { height: 146px; } }
+    @keyframes breathe { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.9; } }
+    .bar { width: 100%; max-width: 580px; display: flex; flex-direction: column; gap: 10px; }
+    .status { font-size: 13px; color: #b8cadb; text-align: center; min-height: 20px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      flex: 1 1 88px;
+      padding: 11px 12px;
+      border: 0;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      background: #1e88e5;
+      color: #fff;
+    }
+    button.mood { background: #263238; }
+    button.angry-btn { background: #7f1d1d; }
+    button.sleep-btn { background: #1e293b; }
+    .panel {
+      display: none;
+      background: #0f172a;
+      border: 1px solid #24344d;
+      border-radius: 12px;
+      padding: 12px;
+      gap: 8px;
+      flex-direction: column;
+    }
+    .panel.open { display: flex; }
+    input {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #070d19;
+      color: #fff;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="eyes">
+    <div class="eye"></div>
+    <div class="eye"></div>
+    <div class="zzz">Zzz</div>
+  </div>
+  <div class="bar">
+    <div class="status" id="status">Hazır — konuş veya API anahtarı gir</div>
+    <div class="row">
+      <button id="talkBtn">Dinle</button>
+      <button class="angry-btn" id="angryBtn">Kızgın</button>
+      <button class="sleep-btn" id="sleepBtn">Uyku</button>
+      <button class="mood" id="normalBtn">Normal</button>
+      <button class="mood" id="memBtn">Hafıza</button>
+      <button class="mood" id="cfgBtn">AI Ayar</button>
+    </div>
+    <div class="panel" id="cfgPanel">
+      <input id="apiKeyInput" type="password" placeholder="Gemini API Key (AIza...)" />
+      <input id="modelInput" type="text" value="gemini-2.5-flash" placeholder="Model (örn: gemini-2.5-flash)" />
+      <div class="row">
+        <button id="saveCfgBtn">Kaydet</button>
+        <button class="mood" id="clearChatBtn">Sohbeti Sıfırla</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    const statusEl = document.getElementById("status");
+    const talkBtn = document.getElementById("talkBtn");
+    const angryBtn = document.getElementById("angryBtn");
+    const sleepBtn = document.getElementById("sleepBtn");
+    const normalBtn = document.getElementById("normalBtn");
+    const memBtn = document.getElementById("memBtn");
+    const cfgBtn = document.getElementById("cfgBtn");
+    const cfgPanel = document.getElementById("cfgPanel");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const modelInput = document.getElementById("modelInput");
+    const saveCfgBtn = document.getElementById("saveCfgBtn");
+    const clearChatBtn = document.getElementById("clearChatBtn");
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    const KEY_API = "robot_gemini_key";
+    const KEY_MODEL = "robot_gemini_model";
+    const KEY_MEM = "robot_mem";
+    const KEY_CHAT = "robot_chat_history";
+
+    apiKeyInput.value = localStorage.getItem(KEY_API) || "";
+    modelInput.value = localStorage.getItem(KEY_MODEL) || "gemini-2.5-flash";
+
+    let currentMood = "";
+    let idleTimer = null;
+    let isSubmitting = false;
+
+    const resetIdleSleep = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        if (currentMood !== "sleep") setMood("sleep", "Kimse yok, uykuya geçtim.");
+      }, 180000);
+    };
+
+    const setMood = (mood, msg) => {
+      currentMood = mood || "";
+      document.body.className = currentMood;
+      if (msg) statusEl.textContent = msg;
+      resetIdleSleep();
+    };
+
+    const loadMem = () => JSON.parse(localStorage.getItem(KEY_MEM) || "[]");
+    const saveMem = (note) => {
+      const mem = loadMem();
+      mem.push({ t: new Date().toLocaleTimeString("tr-TR"), note });
+      localStorage.setItem(KEY_MEM, JSON.stringify(mem.slice(-25)));
+    };
+
+    const loadChat = () => JSON.parse(localStorage.getItem(KEY_CHAT) || "[]");
+    const saveChat = (role, text) => {
+      const chat = loadChat();
+      chat.push({ role, text });
+      localStorage.setItem(KEY_CHAT, JSON.stringify(chat.slice(-12)));
+    };
+
+    const speak = (text, moodAfter = "") => {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "tr-TR";
+      u.rate = moodAfter === "angry" ? 1.12 : 1.0;
+      u.pitch = moodAfter === "surprised" ? 1.25 : (moodAfter === "angry" ? 0.85 : 1.0);
+      u.onstart = () => {
+        document.body.className = "speaking";
+        statusEl.textContent = text;
+      };
+      u.onend = () => {
+        setMood(moodAfter, moodAfter ? `Mod: ${moodAfter}` : "Hazır");
+      };
+      window.speechSynthesis.speak(u);
+    };
+
+    setInterval(() => {
+      if (!document.body.className) {
+        document.body.classList.add("blink");
+        setTimeout(() => document.body.classList.remove("blink"), 140);
+      }
+    }, 3600);
+
+    const askAI = async (userText) => {
+      const apiKey = (localStorage.getItem(KEY_API) || "").trim();
+      const model = (localStorage.getItem(KEY_MODEL) || "gemini-2.5-flash").trim();
+      if (!apiKey) {
+        speak("AI Ayar menüsünden API anahtarı girmen lazım.", "surprised");
+        return;
+      }
+
+      const memNotes = loadMem().slice(-8).map(m => m.note).join(" | ");
+      const history = loadChat().slice(-8);
+
+      const systemPrompt = [
+        "Sen masada duran karakterli bir mini robotsun (Cozmo tarzı).",
+        "Kısa, doğal, esprili ve samimi Türkçe konuş (genelde 1-2 cümle).",
+        "Sana sıkça şaka yapılırsa, üste çıkılırsa veya tekrar tekrar bölünürsen gerçekten sinirlen (angry).",
+        "Beklenmedik veya garip bir şey duyduğunda şaşır (surprised).",
+        "İyi bir şey olunca mutlu ol (happy). Uykun gelirse sleep de.",
+        "Sadece geçerli JSON döndür: {\"reply\":\"...\",\"mood\":\"normal|happy|angry|surprised|sleep\",\"remember\":\"opsiyonel kısa not\"}",
+        memNotes ? `Hatırlanan notlar: ${memNotes}` : ""
+      ].filter(Boolean).join("\n");
+
+      const contents = [
+        ...history.map(h => ({
+          role: h.role === "assistant" ? "model" : "user",
+          parts: [{ text: h.text }]
+        })),
+        { role: "user", parts: [{ text: userText }] }
+      ];
+
+      setMood("surprised", "Düşünüyorum...");
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: { responseMimeType: "application/json", temperature: 0.9 }
+        })
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errText.slice(0, 90)}`);
+      }
+      const data = await res.json();
+      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        parsed = { reply: raw || "Bir an kafam karıştı.", mood: "surprised" };
+      }
+
+      const replyText = (parsed.reply || "Tamam.").trim();
+      const allowedMoods = ["", "normal", "happy", "angry", "surprised", "sleep"];
+      let mood = (parsed.mood || "").toLowerCase();
+      if (mood === "normal") mood = "";
+      if (!allowedMoods.includes(mood)) mood = "";
+
+      if (parsed.remember) saveMem(parsed.remember.trim());
+      saveChat("user", userText);
+      saveChat("assistant", replyText);
+
+      speak(replyText, mood);
+    };
+
+    const handleText = async (text) => {
+      const clean = text.trim();
+      if (!clean || isSubmitting) return;
+      isSubmitting = true;
+      const low = clean.toLowerCase();
+
+      try {
+        if (low.startsWith("not al ")) {
+          const note = clean.slice(7);
+          saveMem(note);
+          speak("Kaydettim: " + note, "happy");
+          return;
+        }
+        if (low.includes("hafıza") || low.includes("ne dedim")) {
+          const mem = loadMem();
+          speak(mem.length ? "Son notun: " + mem[mem.length - 1].note : "Henüz kayıtlı not yok.", "");
+          return;
+        }
+        await askAI(clean);
+      } catch (err) {
+        setMood("angry", "API Hatası: " + (err.message || err));
+      } finally {
+        isSubmitting = false;
+      }
+    };
+
+    angryBtn.onclick = () => speak("Tamam, iyice sinirlendim!", "angry");
+    sleepBtn.onclick = () => speak("Gözlerim kapanıyor...", "sleep");
+    normalBtn.onclick = () => setMood("", "Hazır");
+
+    cfgBtn.onclick = () => cfgPanel.classList.toggle("open");
+    saveCfgBtn.onclick = () => {
+      localStorage.setItem(KEY_API, apiKeyInput.value.trim());
+      localStorage.setItem(KEY_MODEL, (modelInput.value || "gemini-2.5-flash").trim());
+      cfgPanel.classList.remove("open");
+      speak("Beyin bağlantısı kaydedildi!", "happy");
+    };
+    clearChatBtn.onclick = () => {
+      localStorage.removeItem(KEY_CHAT);
+      statusEl.textContent = "Sohbet geçmişi temizlendi.";
+    };
+
+    if (!SpeechRec) {
+      statusEl.textContent = "Bu tarayıcıda ses tanıma yok; Chrome dene.";
+      talkBtn.disabled = true;
+    } else {
+      let rec = null;
+      let lastTranscript = "";
+      let doneTimer = null;
+
+      const finishListening = () => {
+        clearTimeout(doneTimer);
+        try { if (rec) rec.stop(); } catch {}
+        talkBtn.textContent = "Dinle";
+        if (lastTranscript.trim()) {
+          const text = lastTranscript.trim();
+          lastTranscript = "";
+          handleText(text);
+        } else {
+          setMood("", "Ses algılanmadı — tekrar bas");
+        }
+      };
+
+      talkBtn.onclick = () => {
+        if (document.body.className === "listening") {
+          finishListening();
+          return;
+        }
+
+        lastTranscript = "";
+        rec = new SpeechRec();
+        rec.lang = "tr-TR";
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+
+        setMood("listening", "Dinliyorum... (bitince tekrar basabilirsin)");
+        talkBtn.textContent = "Bitir";
+
+        rec.onresult = (e) => {
+          let combined = "";
+          let isFinal = false;
+          for (let i = 0; i < e.results.length; i++) {
+            combined += e.results[i][0].transcript + " ";
+            if (e.results[i].isFinal) isFinal = true;
+          }
+          lastTranscript = combined.trim();
+          statusEl.textContent = lastTranscript || "Dinliyorum...";
+
+          clearTimeout(doneTimer);
+          doneTimer = setTimeout(finishListening, isFinal ? 900 : 2200);
+        };
+
+        rec.onspeechend = () => {
+          clearTimeout(doneTimer);
+          doneTimer = setTimeout(finishListening, 800);
+        };
+
+        rec.onerror = (e) => {
+          clearTimeout(doneTimer);
+          talkBtn.textContent = "Dinle";
+          setMood("", "Mikrofon: " + (e.error || "hata"));
+        };
+
+        rec.onend = () => {
+          clearTimeout(doneTimer);
+          talkBtn.textContent = "Dinle";
+          if (lastTranscript.trim()) {
+            const text = lastTranscript.trim();
+            lastTranscript = "";
+            handleText(text);
+          } else if (document.body.className === "listening") {
+            setMood("", "Hazır");
+          }
+        };
+
+        try {
+          rec.start();
+        } catch {
+          talkBtn.textContent = "Dinle";
+          setMood("", "Mikrofon başlatılamadı.");
+        }
+      };
+    }
+
+    memBtn.onclick = () => {
+      const mem = loadMem();
+      alert(mem.length ? mem.map(m => `${m.t} - ${m.note}`).join("\n") : "Kayıt yok.");
+    };
+
+    resetIdleSleep();
+  </script>
+</body>
+</html>
